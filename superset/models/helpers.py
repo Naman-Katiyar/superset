@@ -3833,9 +3833,19 @@ class ExploreMixin:  # pylint: disable=too-many-public-methods
             duration = outer_to_dttm - outer_from_dttm
             return f"{int(duration.total_seconds())} seconds ago"
         if self.is_valid_date(offset):
-            # return the offset as the difference in days between the outer from dttm and the offset date (which is a YYYY-MM-DD string) formatted as a string with the " days ago" suffix  # noqa: E501
+            # The comparison window starts on the picked date (at its
+            # midnight) and spans the outer range's duration. The shift is
+            # expressed in exact seconds, like the inherit branch above:
+            # ``timedelta.days`` truncates the sub-day part, so a range
+            # starting at noon would start its comparison at noon on the
+            # picked date, and a picked date after the range start would
+            # format as e.g. "-3 days ago", which loses its sign when
+            # parsed back and moves the window into the past instead.
             offset_date = datetime.strptime(offset, "%Y-%m-%d")
-            return f"{(outer_from_dttm - offset_date).days} days ago"
+            seconds = int((outer_from_dttm - offset_date).total_seconds())
+            if seconds >= 0:
+                return f"{seconds} seconds ago"
+            return f"{-seconds} seconds later"
         return ""
 
     def _get_temporal_column_for_filter(  # noqa: C901

@@ -755,8 +755,47 @@ def test_get_offset_custom_or_inherit_with_date(processor):
         "2024-01-05", from_dttm, to_dttm
     )
 
-    # Should return difference between from_dttm and the specified date
-    assert result == "5 days ago"
+    # Should return difference between from_dttm and the specified date:
+    # 5 days, in seconds (the exact-seconds form the inherit branch uses)
+    assert result == "432000 seconds ago"
+
+
+def test_get_offset_custom_or_inherit_with_date_non_midnight_range(processor):
+    """
+    A custom comparison date must start the comparison window on that date.
+
+    The offset used to be computed in whole days, so a range starting at
+    noon produced a comparison window starting at noon on the picked date
+    instead of at its midnight.
+    """
+    from_dttm = datetime(2024, 1, 10, 12, 0)
+    to_dttm = datetime(2024, 1, 12, 12, 0)
+
+    offset = processor._qc_datasource.get_offset_custom_or_inherit(
+        "2024-01-05", from_dttm, to_dttm
+    )
+
+    assert get_past_or_future(offset, from_dttm) == datetime(2024, 1, 5)
+    assert get_past_or_future(offset, to_dttm) == datetime(2024, 1, 7)
+
+
+def test_get_offset_custom_or_inherit_with_future_date(processor):
+    """
+    A comparison date after the range start must shift the window forward.
+
+    The offset used to be formatted as a negative day count ("-3 days
+    ago"), which loses its sign when parsed back and moved the comparison
+    window into the past instead.
+    """
+    from_dttm = datetime(2024, 1, 10, 12, 0)
+    to_dttm = datetime(2024, 1, 12, 12, 0)
+
+    offset = processor._qc_datasource.get_offset_custom_or_inherit(
+        "2024-01-13", from_dttm, to_dttm
+    )
+
+    assert get_past_or_future(offset, from_dttm) == datetime(2024, 1, 13)
+    assert get_past_or_future(offset, to_dttm) == datetime(2024, 1, 15)
 
 
 def test_get_offset_custom_or_inherit_with_invalid_date(processor):
